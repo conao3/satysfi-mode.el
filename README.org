@@ -45,6 +45,10 @@ Clone this repository and add it to your load path:
 
 The mode activates automatically when you open a file with =.saty= or =.satyh= extension.
 
+[[file:images/satysfi-mode.png]]
+
+A =.saty= file with made-up sample data in =satysfi-mode=, using the =modus-operandi= theme.
+
 * Requirements
 
 - Emacs 26.1 or later
