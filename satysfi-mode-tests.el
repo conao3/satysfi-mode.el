@@ -28,6 +28,18 @@
 (require 'cort)
 (require 'satysfi-mode)
 
+(cort-deftest satysfi-mode/face-without-color
+  (cort-generate :equal
+    (mapcar
+     (lambda (face)
+       `((list (face-attribute ',face :foreground)
+               (face-attribute ',face :background))
+         '(unspecified unspecified)))
+     '(satysfi-row-command-face
+       satysfi-column-command-face
+       satysfi-var-in-string-face
+       satysfi-escaped-character
+       satysfi-literal-area))))
 
 ;; (provide 'satysfi-mode-tests)
 

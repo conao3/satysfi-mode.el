@@ -104,23 +104,23 @@
   :group 'satysfi)
 
 (defface satysfi-row-command-face
-  '((t (:foreground "#8888ff" :background "dark")))
+  '((t :inherit font-lock-function-name-face))
   "SATySFi row command")
 
 (defface satysfi-column-command-face
-  '((t (:foreground "#ff8888" :background "dark")))
+  '((t :inherit font-lock-variable-name-face))
   "SATySFi column command")
 
 (defface satysfi-var-in-string-face
-  '((t (:foreground "#44ff88" :background "dark")))
+  '((t :inherit font-lock-variable-name-face))
   "SATySFi variable in string")
 
 (defface satysfi-escaped-character
-  '((t (:foreground "#cc88ff" :background "dark")))
+  '((t :inherit font-lock-regexp-grouping-backslash))
   "SATySFi escaped character")
 
 (defface satysfi-literal-area
-  '((t (:foreground "#ffff44" :background "dark")))
+  '((t :inherit font-lock-string-face))
   "SATySFi literal area")
 
 
