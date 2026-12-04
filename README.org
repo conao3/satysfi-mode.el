@@ -8,14 +8,14 @@
 
 An Emacs major mode for editing [[https://github.com/gfngfn/SATySFi][SATySFi]] documents.
 
-SATySFi is a new typesetting system with a static type system. This package provides syntax highlighting, indentation support, and editing features for =.saty= and =.satyh= files.
+SATySFi is a new typesetting system with a static type system. This package provides syntax highlighting, indentation support, and editing features for =.saty=, =.satyh=, and =.satyg= files.
 
 * Features
 
 - Syntax highlighting for SATySFi keywords, commands, and expressions
-- Automatic file association for =.saty= and =.satyh= extensions
+- Automatic file association for =.saty=, =.satyh=, and =.satyg= extensions
 - Comment handling (=%=)
-- SMIE-based indentation
+- Indentation for nested SATySFi groups
 - Support for row commands (=\command=), block commands (=+command=), and preprocessor directives
 
 * Installation
@@ -44,7 +44,10 @@ Clone this repository and add it to your load path:
 
 * Usage
 
-The mode activates automatically when you open a file with =.saty= or =.satyh= extension.
+The mode activates automatically for =.saty=, =.satyh=, and =.satyg= files.
+Use =M-x completion-at-point= to complete commands declared in the current buffer.
+In a =.saty= buffer, =M-x compile= runs the executable set in =satysfi-program= (normally =satysfi=).
+Edit the minibuffer command to pass options such as =--text-mode= or =-o=.
 
 [[file:images/satysfi-mode.png]]
 
@@ -58,24 +61,15 @@ A =.saty= file with made-up sample data in =satysfi-mode=, using the =modus-oper
 
 Contributions are welcome. Please feel free to submit issues and pull requests.
 
-** Development Setup
-
-Install [[https://github.com/cask/cask][Cask]] for dependency management:
+** Running Checks
 
 #+begin_src shell
-# macOS
-brew install cask
-
-# Manual installation
-git clone https://github.com/cask/cask ~/.cask
-export PATH="$HOME/.cask/bin:$PATH"
-#+end_src
-
-** Running Tests
-
-#+begin_src shell
+make build
 make test
+make lint
 #+end_src
+
+The build and tests use only Emacs. Install =package-lint= before running the lint target.
 
 * License
 
