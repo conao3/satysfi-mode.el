@@ -110,8 +110,8 @@
 
 (ert-deftest satysfi-mode-completes-local-commands ()
   (with-temp-buffer
-    (insert "let-inline \\heading text = {#text;}\n"
-            "let-block +paragraph text = '<>\n"
+    (insert "let-inline\n  \\heading text = {#text;}\n"
+            "let-block % block command\n  +paragraph text = '<>\n"
             "let raw = `sample\nlet-inline \\hidden\n`\n"
             "% let-inline \\hidden\n"
             "{\\hea}\n'<+par>\n% \\hea\n")
@@ -144,10 +144,48 @@
           (should (equal compile-command command))
           (should (memq #'satysfi-completion-at-point hooks))
           (if (equal extension "saty")
-              (should (equal command
+              (should (equal (eval command)
                              (concat (shell-quote-argument satysfi-program) " "
                                      (shell-quote-argument "./-a draft.saty"))))
-            (should-not (local-variable-p 'compile-command))))))))
+            (should (equal (eval command) (eval (default-value 'compile-command))))))))))
+
+(ert-deftest satysfi-mode-compile-follows-visited-file ()
+  (with-temp-buffer
+    (setq buffer-file-name "/tmp/satysfi-draft.saty")
+    (satysfi-mode)
+    (set-visited-file-name "/tmp/satysfi final.saty" t)
+    (should (equal (eval compile-command)
+                   (concat (shell-quote-argument satysfi-program) " "
+                           (shell-quote-argument "./satysfi final.saty"))))
+    (set-visited-file-name "/tmp/satysfi-final.satyh" t)
+    (should (equal (eval compile-command) (eval (default-value 'compile-command))))
+    (set-visited-file-name "/tmp/satysfi-reopened.saty" t)
+    (should (equal (eval compile-command)
+                   (concat (shell-quote-argument satysfi-program) " "
+                           (shell-quote-argument "./satysfi-reopened.saty"))))))
+
+(ert-deftest satysfi-mode-indent-module-blocks ()
+  (with-temp-buffer
+    (insert "module Outer : sig\nval value : int\nend = struct\n"
+            "module Inner = struct\n"
+            "let sample = {end}\n% end\nlet literal = `end`\n"
+            "type 'struct marker = End of 'struct\n"
+            "let-block +end = '<>\n"
+            "end\nlet value = 42\nend\nlet outside = 0\n")
+    (satysfi-mode)
+    (dotimes (_ 2)
+      (indent-region (point-min) (point-max))
+      (should (equal (buffer-string)
+                     (concat "module Outer : sig\n  val value : int\nend = struct\n"
+                             "  module Inner = struct\n"
+                             "    let sample = {end}\n    % end\n    let literal = `end`\n"
+                             "    type 'struct marker = End of 'struct\n"
+                             "    let-block +end = '<>\n"
+                             "  end\n  let value = 42\nend\nlet outside = 0\n"))))
+    (font-lock-ensure)
+    (goto-char (point-min))
+    (search-forward "sig")
+    (should (eq (get-text-property (- (point) 3) 'face) 'font-lock-keyword-face))))
 
 ;; Local Variables:
 ;; indent-tabs-mode: nil

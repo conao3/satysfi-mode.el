@@ -160,10 +160,19 @@
       (in "A-Za-z") (* (in "A-Za-z0-9-")) (? "@"))
   "Regexp for a command name, optionally qualified by a module.")
 
+(defun satysfi--program-context-p (state)
+  "Return non-nil if parser STATE is in SATySFi program code."
+  (let ((opener (nth 1 state)))
+    (not (or (nth 8 state) (and opener (memq (char-after opener) '(?{ ?<)))))))
+
 (defun satysfi--syntax-propertize (start end)
   "Mark SATySFi literal and block delimiters between START and END."
   (goto-char start)
-  (while (re-search-forward (rx (or (+ "`") "\\" "'<" ">")) end t)
+  (while (let ((case-fold-search nil))
+           (re-search-forward
+            (rx (or (+ "`") "\\" "'<" ">"
+                    (group symbol-start (or "struct" "sig" "end") symbol-end)))
+            end t))
     (let* ((begin (match-beginning 0))
            (finish (point))
            (state (save-excursion (save-match-data (syntax-ppss begin))))
@@ -184,8 +193,16 @@
             (put-text-property begin finish 'syntax-table (string-to-syntax "."))))
          ((eq (char-after begin) ?')
           (put-text-property (1+ begin) finish 'syntax-table (string-to-syntax "(>")))
-         ((and (nth 1 state) (eq (char-after (nth 1 state)) ?<))
-          (put-text-property begin finish 'syntax-table (string-to-syntax ")<"))))))))
+         ((eq (char-after begin) ?>)
+          (when (and (nth 1 state) (eq (char-after (nth 1 state)) ?<))
+            (put-text-property begin finish 'syntax-table (string-to-syntax ")<"))))
+         ((and (match-beginning 1)
+               (satysfi--program-context-p state)
+               (not (memq (char-before begin) '(?+ ?# ?. ?'))))
+          (if (eq (char-after begin) ?s)
+              (put-text-property begin (1+ begin) 'syntax-table (string-to-syntax "(e"))
+            (when (and (nth 1 state) (eq (char-after (nth 1 state)) ?s))
+              (put-text-property begin (1+ begin) 'syntax-table (string-to-syntax ")s"))))))))))
 
 (defun satysfi--syntactic-face (state)
   "Return the face for the literal or comment described by STATE."
@@ -219,11 +236,12 @@
 (defun satysfi--match-keyword (limit)
   "Find the next program keyword before LIMIT."
   (let (found)
-    (while (and (not found) (re-search-forward satysfi--keywords limit t))
-      (let* ((state (save-excursion (save-match-data (syntax-ppss (match-beginning 0)))))
-             (opener (nth 1 state)))
-        (unless (or (nth 8 state) (and opener (memq (char-after opener) '(?{ ?<))))
-          (setq found t))))
+    (while (and (not found)
+                (let ((parse-sexp-lookup-properties nil))
+                  (re-search-forward satysfi--keywords limit t)))
+      (when (satysfi--program-context-p
+             (save-excursion (save-match-data (syntax-ppss (match-beginning 0)))))
+        (setq found t)))
     found))
 
 (defvar satysfi-mode-font-lock-keywords
@@ -260,13 +278,17 @@
             (widen)
             (goto-char (point-min))
             (let ((case-fold-search nil)
-                  (regexp (concat "^[ \t]*let-"
-                                  (if (eq prefix ?+) "block" "\\(?:inline\\|math\\)")
-                                  "[ \t]+\\(" (regexp-quote (char-to-string prefix))
-                                  satysfi--command-name "\\)")))
-              (while (re-search-forward regexp nil t)
-                (unless (save-excursion (save-match-data (nth 8 (syntax-ppss (match-beginning 1)))))
-                  (push (match-string-no-properties 1) candidates))))))
+                  (declaration (concat "^[ \t]*let-"
+                                       (if (eq prefix ?+) "block" "\\(?:inline\\|math\\)")
+                                       "\\_>"))
+                  (command (concat (regexp-quote (char-to-string prefix)) satysfi--command-name)))
+              (while (re-search-forward declaration nil t)
+                (when (satysfi--program-context-p
+                       (save-excursion (save-match-data (syntax-ppss (match-beginning 0)))))
+                  (save-excursion
+                    (forward-comment (buffer-size))
+                    (when (looking-at command)
+                      (push (match-string-no-properties 0) candidates))))))))
         (when candidates
           (list start end (delete-dups (nreverse candidates)) :exclusive 'no))))))
 
@@ -293,6 +315,14 @@
         (when (> offset 0)
           (move-to-column (+ column offset)))))))
 
+(defun satysfi--compile-command ()
+  "Return the default compilation command for the current buffer."
+  (if (and buffer-file-name (string-match-p "\\.saty\\'" buffer-file-name))
+      (concat (shell-quote-argument satysfi-program) " "
+              (shell-quote-argument
+               (concat "./" (file-name-nondirectory buffer-file-name))))
+    (eval (default-value 'compile-command))))
+
 (define-derived-mode satysfi-mode prog-mode "SATySFi"
   "Major mode for editing SATySFi files."
   (setq-local syntax-propertize-function #'satysfi--syntax-propertize)
@@ -305,11 +335,7 @@
   (setq-local indent-tabs-mode nil)
   (setq-local indent-line-function #'satysfi-indent-line)
   (add-hook 'completion-at-point-functions #'satysfi-completion-at-point nil t)
-  (when (and buffer-file-name (string-match-p "\\.saty\\'" buffer-file-name))
-    (setq-local compile-command
-                (concat (shell-quote-argument satysfi-program) " "
-                        (shell-quote-argument
-                         (concat "./" (file-name-nondirectory buffer-file-name)))))))
+  (setq-local compile-command '(satysfi--compile-command)))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.saty[hg]?\\'" . satysfi-mode))
