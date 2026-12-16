@@ -15,6 +15,7 @@ SATySFi is a new typesetting system with a static type system. This package prov
 - Syntax highlighting for SATySFi keywords, commands, and expressions
 - Automatic file association for =.saty=, =.satyh=, and =.satyg= extensions
 - Comment handling (=%=)
+- Imenu navigation for named declarations
 - Indentation for nested SATySFi groups
 - Support for row commands (=\command=), block commands (=+command=), and preprocessor directives
 
@@ -45,8 +46,10 @@ Clone this repository and add it to your load path:
 * Usage
 
 The mode activates automatically for =.saty=, =.satyh=, and =.satyg= files.
-Use =M-x completion-at-point= to complete commands declared in the current buffer.
+Use =M-x completion-at-point= to complete inline, math, and block commands declared in the current buffer.
+Use =M-x imenu= to jump to named modules, types, bindings, and commands declared at the start of a line. Comments, raw literals, and document text are skipped.
 In a =.saty= buffer, =M-x compile= runs the executable set in =satysfi-program= (normally =satysfi=).
+The input filename follows the visited file and is resolved from the current compilation directory.
 Edit the minibuffer command to pass options such as =--text-mode= or =-o=.
 
 [[file:images/satysfi-mode.png]]

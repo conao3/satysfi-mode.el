@@ -25,12 +25,14 @@
 
 ;; Edit .saty, .satyh, and .satyg files with highlighting and indentation.
 ;; Use \[completion-at-point] to complete commands defined in the current
-;; buffer, and \[compile] in a .saty buffer to run SATySFi.
+;; buffer, \[imenu] to jump to declarations, and \[compile] in a .saty
+;; buffer to run SATySFi.
 
 
 ;;; Code:
 
 (require 'compile)
+(require 'imenu)
 
 (defgroup satysfi nil
   "Major mode for editing SATySFi files."
@@ -208,14 +210,30 @@
   "Return the face for the literal or comment described by STATE."
   (if (nth 3 state) 'satysfi-literal-area 'font-lock-comment-face))
 
+(defun satysfi--unescaped-p (position)
+  "Return non-nil if POSITION is unescaped and outside comments and literals."
+  (let ((state (save-excursion (save-match-data (syntax-ppss position)))))
+    (not (or (nth 8 state) (nth 5 state)))))
+
+(defun satysfi--match-unescaped (regexp limit)
+  "Search for an unescaped match of REGEXP before LIMIT."
+  (let (found)
+    (while (and (not found) (re-search-forward regexp limit t))
+      (setq found (satysfi--unescaped-p (match-beginning 0))))
+    found))
+
 (defun satysfi--match-inline-command (limit)
   "Find the next unescaped inline command before LIMIT."
-  (let ((regexp (concat (regexp-quote "\\") satysfi--command-name))
-        found)
-    (while (and (not found) (re-search-forward regexp limit t))
-      (unless (nth 5 (save-excursion (save-match-data (syntax-ppss (match-beginning 0)))))
-        (setq found t)))
-    found))
+  (satysfi--match-unescaped (concat (regexp-quote "\\") satysfi--command-name)
+                           limit))
+
+(defun satysfi--match-block-command (limit)
+  "Find the next unescaped block command before LIMIT."
+  (satysfi--match-unescaped (concat "[+]" satysfi--command-name) limit))
+
+(defun satysfi--match-text-variable (limit)
+  "Find the next unescaped text variable before LIMIT."
+  (satysfi--match-unescaped (concat "#" satysfi--command-name ";") limit))
 
 (defun satysfi--header-regexp (directive)
   "Return the Font Lock regexp for a header DIRECTIVE."
@@ -246,8 +264,8 @@
 
 (defvar satysfi-mode-font-lock-keywords
   `((satysfi--match-inline-command . 'satysfi-row-command-face)
-    (,(concat "\\+" satysfi--command-name) . 'satysfi-column-command-face)
-    (,(concat "#" satysfi--command-name ";") . 'satysfi-var-in-string-face)
+    (satysfi--match-block-command . 'satysfi-column-command-face)
+    (satysfi--match-text-variable . 'satysfi-var-in-string-face)
     (,(satysfi--header-regexp "@require")
      (1 'satysfi-preprocessor-face)
      (2 'satysfi-header-require-face))
@@ -261,34 +279,73 @@
     (,(rx "\\" (in " -@" "[-`" "{-~")) . 'satysfi-escaped-character))
   "Font Lock keywords for `satysfi-mode'.")
 
+(defconst satysfi--declaration-kinds
+  '(("module" . "Modules")
+    ("type" . "Types")
+    ("let" . "Bindings")
+    ("let-rec" . "Bindings")
+    ("let-mutable" . "Bindings")
+    ("let-inline" . "Commands")
+    ("let-block" . "Commands")
+    ("let-math" . "Commands"))
+  "Alist mapping declaration keywords to Imenu categories.")
+
+(defconst satysfi--declaration-regexp
+  (concat "^[ \t]*" (regexp-opt (mapcar #'car satysfi--declaration-kinds) 'symbols))
+  "Regexp matching a declaration keyword at the start of a line.")
+
+(defun satysfi--map-declarations (function &optional kinds)
+  "Call FUNCTION with the kind, name, and position of each declaration.
+Scan the entire buffer in source order.  If KINDS is non-nil, scan only
+declarations whose keyword is in KINDS."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (goto-char (point-min))
+      (let ((case-fold-search nil))
+        (while (re-search-forward satysfi--declaration-regexp nil t)
+          (let ((kind (match-string-no-properties 1))
+                (start (match-beginning 1)))
+            (when (and (or (not kinds) (member kind kinds))
+                       (satysfi--program-context-p
+                        (save-excursion (syntax-ppss start))))
+              (save-excursion
+                (forward-comment (buffer-size))
+                (when (looking-at
+                       (cond ((equal kind "let-block")
+                              (concat "[+]" satysfi--command-name))
+                             ((member kind '("let-inline" "let-math"))
+                              (concat (regexp-quote "\\") satysfi--command-name))
+                             (t (rx (in "A-Za-z_") (* (in "A-Za-z0-9_-"))
+                                    symbol-end))))
+                  (funcall function kind (match-string-no-properties 0) (point)))))))))))
+
+(defun satysfi--imenu-index ()
+  "Return the grouped names and positions of SATySFi declarations."
+  (let ((groups (mapcar #'list '("Modules" "Types" "Bindings" "Commands"))))
+    (satysfi--map-declarations
+     (lambda (kind name position)
+       (push (cons name (if imenu-use-markers (copy-marker position) position))
+             (cdr (assoc (cdr (assoc kind satysfi--declaration-kinds)) groups)))))
+    (delq nil (mapcar (lambda (group)
+                       (when (cdr group)
+                         (cons (car group) (nreverse (cdr group)))))
+                     groups))))
+
 (defun satysfi-completion-at-point ()
-  "Complete inline and block commands declared in the current buffer."
+  "Complete inline, math, and block commands in the current buffer."
   (let* ((end (point))
          (start (save-excursion
                   (skip-chars-backward "A-Za-z0-9.@-")
                   (when (memq (char-before) '(?\\ ?+))
                     (1- (point))))))
-    (when (and start
-               (let ((state (save-excursion (syntax-ppss start))))
-                 (not (or (nth 8 state) (nth 5 state)))))
-      (let ((prefix (char-after start))
-            candidates)
-        (save-excursion
-          (save-restriction
-            (widen)
-            (goto-char (point-min))
-            (let ((case-fold-search nil)
-                  (declaration (concat "^[ \t]*let-"
-                                       (if (eq prefix ?+) "block" "\\(?:inline\\|math\\)")
-                                       "\\_>"))
-                  (command (concat (regexp-quote (char-to-string prefix)) satysfi--command-name)))
-              (while (re-search-forward declaration nil t)
-                (when (satysfi--program-context-p
-                       (save-excursion (save-match-data (syntax-ppss (match-beginning 0)))))
-                  (save-excursion
-                    (forward-comment (buffer-size))
-                    (when (looking-at command)
-                      (push (match-string-no-properties 0) candidates))))))))
+    (when (and start (save-restriction
+                       (widen)
+                       (satysfi--unescaped-p start)))
+      (let (candidates)
+        (satysfi--map-declarations
+         (lambda (_kind name _position) (push name candidates))
+         (if (eq (char-after start) ?+) '("let-block") '("let-inline" "let-math")))
         (when candidates
           (list start end (delete-dups (nreverse candidates)) :exclusive 'no))))))
 
@@ -318,9 +375,10 @@
 (defun satysfi--compile-command ()
   "Return the default compilation command for the current buffer."
   (if (and buffer-file-name (string-match-p "\\.saty\\'" buffer-file-name))
-      (concat (shell-quote-argument satysfi-program) " "
-              (shell-quote-argument
-               (concat "./" (file-name-nondirectory buffer-file-name))))
+      (let ((name (file-relative-name buffer-file-name default-directory)))
+        (concat (shell-quote-argument satysfi-program) " "
+                (shell-quote-argument
+                 (if (file-name-absolute-p name) name (concat "./" name)))))
     (eval (default-value 'compile-command))))
 
 (define-derived-mode satysfi-mode prog-mode "SATySFi"
@@ -334,6 +392,7 @@
   (setq-local electric-indent-chars '(?\n ?} ?\] ?\) ?>))
   (setq-local indent-tabs-mode nil)
   (setq-local indent-line-function #'satysfi-indent-line)
+  (setq-local imenu-create-index-function #'satysfi--imenu-index)
   (add-hook 'completion-at-point-functions #'satysfi-completion-at-point nil t)
   (setq-local compile-command '(satysfi--compile-command)))
 

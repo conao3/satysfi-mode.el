@@ -27,6 +27,7 @@
 
 (require 'cl-lib)
 (require 'ert)
+(require 'imenu)
 (require 'satysfi-mode)
 
 (ert-deftest satysfi-mode-face-without-color ()
@@ -63,6 +64,27 @@
                        ("+Styles.p" . satysfi-column-command-face)))
       (search-forward (car example))
       (let ((position (- (point) (length (car example)))))
+        (while (< position (point))
+          (should (eq (get-text-property position 'face) (cdr example)))
+          (cl-incf position))))))
+
+(ert-deftest satysfi-mode-command-faces-respect-escapes ()
+  (with-temp-buffer
+    (insert "'<\\+escaped \\\\+paragraph{\\#hidden; #visible; \\%literal}> % +ignored\n")
+    (satysfi-mode)
+    (font-lock-ensure)
+    (goto-char (point-min))
+    (dolist (example '(("\\+" . satysfi-escaped-character)
+                       ("escaped" . nil)
+                       ("\\\\" . satysfi-escaped-character)
+                       ("+paragraph" . satysfi-column-command-face)
+                       ("\\#" . satysfi-escaped-character)
+                       ("hidden;" . nil)
+                       ("#visible;" . satysfi-var-in-string-face)
+                       ("\\%" . satysfi-escaped-character)
+                       ("+ignored" . font-lock-comment-face)))
+      (search-forward (car example))
+      (let ((position (match-beginning 0)))
         (while (< position (point))
           (should (eq (get-text-property position 'face) (cdr example)))
           (cl-incf position))))))
@@ -128,11 +150,59 @@
     (search-forward "\\hea")
     (should-not (satysfi-completion-at-point))))
 
+(ert-deftest satysfi-mode-completion-respects-narrowed-context ()
+  (with-temp-buffer
+    (insert "let-inline \\heading text = {#text;}\n"
+            "let raw = `sample\n\\hea\n`\n"
+            "{\\hea}\n")
+    (satysfi-mode)
+    (goto-char (point-min))
+    (forward-line 2)
+    (save-restriction
+      (narrow-to-region (line-beginning-position) (line-end-position))
+      (goto-char (point-max))
+      (should-not (satysfi-completion-at-point)))
+    (forward-line 2)
+    (save-restriction
+      (narrow-to-region (line-beginning-position) (line-end-position))
+      (goto-char (1- (point-max)))
+      (should (completion-at-point))
+      (should (equal (buffer-string) "{\\heading}")))))
+
+(ert-deftest satysfi-mode-imenu-navigates-named-declarations ()
+  (with-temp-buffer
+    (insert "module Layout = struct\n"
+            "let-rec width x = x\n"
+            "let-block % Comment before the command name\n  +note = '<>\n"
+            "let-math \\operator = {text}\n"
+            "type style = Plain\n"
+            "% module Comment = struct\n"
+            "let raw = `example\nmodule Literal = struct\n`\n"
+            "let text = {\nlet hidden = not code\n}\n"
+            "let (x, y) = pair\n"
+            "end\n")
+    (satysfi-mode)
+    (let* ((index (imenu--make-index-alist t))
+           (bindings (cdr (assoc "Bindings" index)))
+           (commands (cdr (assoc "Commands" index)))
+           (modules (cdr (assoc "Modules" index)))
+           (types (cdr (assoc "Types" index))))
+      (should (equal (mapcar #'car bindings) '("width" "raw" "text")))
+      (should (equal (mapcar #'car commands) '("+note" "\\operator")))
+      (should (equal (mapcar #'car modules) '("Layout")))
+      (should (equal (mapcar #'car types) '("style")))
+      (save-window-excursion
+        (switch-to-buffer (current-buffer))
+        (goto-char (point-max))
+        (imenu (assoc "+note" commands))
+        (should (looking-at-p (regexp-quote "+note")))))))
+
 (ert-deftest satysfi-mode-file-association-and-reentry ()
   (let ((satysfi-program "/opt/SATySFi Tools/satysfi"))
     (dolist (extension '("saty" "satyh" "satyg"))
       (with-temp-buffer
-        (setq buffer-file-name (concat "/tmp/-a draft." extension))
+        (setq default-directory "/tmp/"
+              buffer-file-name (concat "/tmp/-a draft." extension))
         (set-auto-mode)
         (should (eq major-mode 'satysfi-mode))
         (let ((hooks completion-at-point-functions)
@@ -151,7 +221,8 @@
 
 (ert-deftest satysfi-mode-compile-follows-visited-file ()
   (with-temp-buffer
-    (setq buffer-file-name "/tmp/satysfi-draft.saty")
+    (setq default-directory "/tmp/"
+          buffer-file-name "/tmp/satysfi-draft.saty")
     (satysfi-mode)
     (set-visited-file-name "/tmp/satysfi final.saty" t)
     (should (equal (eval compile-command)
@@ -163,6 +234,15 @@
     (should (equal (eval compile-command)
                    (concat (shell-quote-argument satysfi-program) " "
                            (shell-quote-argument "./satysfi-reopened.saty"))))))
+
+(ert-deftest satysfi-mode-compile-honors-working-directory ()
+  (with-temp-buffer
+    (setq default-directory "/tmp/project/"
+          buffer-file-name "/tmp/project/docs/-draft $1.saty")
+    (satysfi-mode)
+    (should (equal (eval compile-command)
+                   (concat (shell-quote-argument satysfi-program) " "
+                           (shell-quote-argument "./docs/-draft $1.saty"))))))
 
 (ert-deftest satysfi-mode-indent-module-blocks ()
   (with-temp-buffer
