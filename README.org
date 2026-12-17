@@ -21,19 +21,6 @@ SATySFi is a new typesetting system with a static type system. This package prov
 
 * Installation
 
-** From MELPA
-
-#+begin_src emacs-lisp
-(use-package satysfi-mode
-  :ensure t)
-#+end_src
-
-Or with =leaf=:
-
-#+begin_src emacs-lisp
-(leaf satysfi-mode :ensure t)
-#+end_src
-
 ** Manual Installation
 
 Clone this repository and add it to your load path:
