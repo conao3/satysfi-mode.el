@@ -172,7 +172,7 @@
   (goto-char start)
   (while (let ((case-fold-search nil))
            (re-search-forward
-            (rx (or (+ "`") "\\" "'<" ">"
+            (rx (or (+ "`") "\\" "'<" (in "<>")
                     (group symbol-start (or "struct" "sig" "end") symbol-end)))
             end t))
     (let* ((begin (match-beginning 0))
@@ -195,9 +195,11 @@
             (put-text-property begin finish 'syntax-table (string-to-syntax "."))))
          ((eq (char-after begin) ?')
           (put-text-property (1+ begin) finish 'syntax-table (string-to-syntax "(>")))
-         ((eq (char-after begin) ?>)
-          (when (and (nth 1 state) (eq (char-after (nth 1 state)) ?<))
-            (put-text-property begin finish 'syntax-table (string-to-syntax ")<"))))
+         ((and (memq (char-after begin) '(?< ?>))
+               (nth 1 state) (eq (char-after (nth 1 state)) ?<))
+          ;; Vertical command arguments open without a leading apostrophe.
+          (put-text-property begin finish 'syntax-table
+                             (string-to-syntax (if (eq (char-after begin) ?<) "(>" ")<"))))
          ((and (match-beginning 1)
                (satysfi--program-context-p state)
                (not (memq (char-before begin) '(?+ ?# ?. ?'))))

@@ -130,6 +130,19 @@
                              ">\n"
                              "let visible = 1 > 0\n"))))))
 
+(ert-deftest satysfi-mode-indent-nested-vertical-arguments ()
+  (with-temp-buffer
+    (insert "let doc = '<\n"
+            "+section{Title}<\n+p{Body}\n>\n+p{After}\n>\n"
+            "let smaller = 1 < 2\nlet next = 0\n")
+    (satysfi-mode)
+    (dotimes (_ 2)
+      (indent-region (point-min) (point-max))
+      (should (equal (buffer-string)
+                     (concat "let doc = '<\n"
+                             "  +section{Title}<\n    +p{Body}\n  >\n  +p{After}\n>\n"
+                             "let smaller = 1 < 2\nlet next = 0\n"))))))
+
 (ert-deftest satysfi-mode-completes-local-commands ()
   (with-temp-buffer
     (insert "let-inline\n  \\heading text = {#text;}\n"
