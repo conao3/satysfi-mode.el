@@ -1,0 +1,65 @@
+{
+  "base": "70a2deae91a08a11568cf96d5efc4ba63961310a",
+  "environment": "Codex Cloud, Debian 13 x86_64, GNU Emacs 30.1 (Debian nox, explicit dump file)",
+  "command": "make test",
+  "scope": "Serial wall time including byte compilation and ERT after one setup run",
+  "tests_per_run": 13,
+  "passed": 130,
+  "unexpected": 0,
+  "flaky_tests_observed": [],
+  "runs": [
+    {
+      "wall_seconds": 0.422190172,
+      "ert_seconds": 0.013878,
+      "exit_code": 0
+    },
+    {
+      "wall_seconds": 0.384004639,
+      "ert_seconds": 0.010856,
+      "exit_code": 0
+    },
+    {
+      "wall_seconds": 0.274234248,
+      "ert_seconds": 0.011267,
+      "exit_code": 0
+    },
+    {
+      "wall_seconds": 0.275957492,
+      "ert_seconds": 0.007739,
+      "exit_code": 0
+    },
+    {
+      "wall_seconds": 0.275544033,
+      "ert_seconds": 0.008888,
+      "exit_code": 0
+    },
+    {
+      "wall_seconds": 0.250365706,
+      "ert_seconds": 0.007617,
+      "exit_code": 0
+    },
+    {
+      "wall_seconds": 0.280294822,
+      "ert_seconds": 0.010267,
+      "exit_code": 0
+    },
+    {
+      "wall_seconds": 0.283194253,
+      "ert_seconds": 0.015718,
+      "exit_code": 0
+    },
+    {
+      "wall_seconds": 0.281886998,
+      "ert_seconds": 0.013381,
+      "exit_code": 0
+    },
+    {
+      "wall_seconds": 0.294851563,
+      "ert_seconds": 0.009162,
+      "exit_code": 0
+    }
+  ],
+  "median_wall_seconds": 0.28109090999999997,
+  "min_wall_seconds": 0.250365706,
+  "max_wall_seconds": 0.422190172
+}

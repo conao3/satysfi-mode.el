@@ -1,0 +1,34 @@
+satysfi-mode.el 70a2deae91a08a11568cf96d5efc4ba63961310a
+feature satysfi-mode
+group satysfi
+interactive (satysfi-mode) derived from prog-mode
+interactive (satysfi-indent-line)
+function (satysfi-completion-at-point)
+custom satysfi-program string "satysfi"
+custom satysfi-indent-offset natnum 2
+variable satysfi-mode-syntax-table
+variable satysfi-mode-font-lock-keywords
+generated satysfi-mode-map
+generated satysfi-mode-hook
+generated satysfi-mode-abbrev-table
+face satysfi-preprocessor-face
+face satysfi-header-require-face
+face satysfi-header-import-face
+face satysfi-comment-face
+face satysfi-comment-delimiter-face
+face satysfi-string-face
+face satysfi-doc-face
+face satysfi-keyword-face
+face satysfi-builtin-face
+face satysfi-function-name-face
+face satysfi-variable-name-face
+face satysfi-type-face
+face satysfi-constant-face
+face satysfi-warning-face
+face satysfi-row-command-face
+face satysfi-column-command-face
+face satysfi-var-in-string-face
+face satysfi-escaped-character
+face satysfi-literal-area
+(add-to-list 'auto-mode-alist '("\\.saty[hg]?\\'" . satysfi-mode))
+(add-to-list 'interpreter-mode-alist '("saty\\(h\\|sfi\\)?" . satysfi-mode))

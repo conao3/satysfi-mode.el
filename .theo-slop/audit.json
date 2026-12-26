@@ -1,0 +1,42 @@
+{
+  "base": "70a2deae91a08a11568cf96d5efc4ba63961310a",
+  "stage": "Stage 1 only, pending independent review",
+  "scope": [
+    "satysfi-mode.el:1-412",
+    "satysfi-mode-tests.el:1-287",
+    "Makefile",
+    "git-hooks/pre-commit",
+    ".github/workflows/test.yml",
+    ".github/workflows/actions.lock"
+  ],
+  "findings": [
+    {
+      "id": "S1",
+      "category": "bug",
+      "location": "satysfi-mode.el:165-168,299-323",
+      "title": "Imenu indexes parenthesized prose",
+      "evidence": "In a temporary satysfi-mode buffer containing `let doc = {Example (\\nlet hidden = text\\n)}\\nlet visible = 1\\n` (expand the newlines), `(satysfi--imenu-index)` returns doc, hidden and visible under Bindings. The documented document-text exclusion requires only doc and visible. The innermost opener is `(`, which hides the surrounding `{` from the context check. A fix must preserve actual program arguments inside text."
+    },
+    {
+      "id": "S2",
+      "category": "duplicate logic",
+      "location": "satysfi-mode-tests.el:65-69,86-90",
+      "title": "Two font-lock tests repeat the same span check",
+      "evidence": "Both loops search for each example in order and assert the face on every character. One derives the start by subtracting the string length, the other uses match-beginning. A shared assertion could preserve both fixtures, the nil-face checks and the per-character coverage."
+    },
+    {
+      "id": "S3",
+      "category": "unused public definitions",
+      "location": "satysfi-mode.el:57-100,107-110",
+      "title": "Ten faces have no internal consumers",
+      "evidence": "Each satysfi-{comment,comment-delimiter,string,doc,keyword,builtin,function-name,variable-name,type,warning}-face occurs only in its defface across both Lisp files. Lines 213 and 280 use standard comment and keyword faces. These names remain public theme interfaces. External use is unknown."
+    }
+  ],
+  "no_findings": [
+    "tests that cannot fail",
+    "redundant wrappers",
+    "comments repeating implementation",
+    "dead control paths",
+    "fixed sleeps"
+  ]
+}
