@@ -162,10 +162,36 @@
       (in "A-Za-z") (* (in "A-Za-z0-9-")) (? "@"))
   "Regexp for a command name, optionally qualified by a module.")
 
+(defun satysfi--command-argument-p (opener text)
+  "Return non-nil if OPENER delimits a program argument of a command.
+TEXT is the position of the delimiter that opens the enclosing text."
+  (save-excursion
+    (goto-char opener)
+    (let ((marker (if (eq (char-after text) ?<) ?+ ?\\)))
+      (while (progn
+               (forward-comment (- (buffer-size)))
+               (skip-chars-backward "?:*!")
+               (forward-comment (- (buffer-size)))
+               ;; Skip any preceding program argument of the same command.
+               (and (memq (char-before) '(?\) ?\]))
+                    (let ((start (ignore-errors (scan-lists (point) -1 0))))
+                      (and start (> start text) (goto-char start))))))
+      (and (< (skip-chars-backward "A-Za-z0-9.@-") 0)
+           (eq (char-before) marker)
+           (satysfi--unescaped-p (1- (point)))))))
+
 (defun satysfi--program-context-p (state)
   "Return non-nil if parser STATE is in SATySFi program code."
-  (let ((opener (nth 1 state)))
-    (not (or (nth 8 state) (and opener (memq (char-after opener) '(?{ ?<)))))))
+  (unless (nth 8 state)
+    (let (text)
+      ;; TEXT is the innermost text opener not left through a program argument.
+      (dolist (opener (nth 9 state))
+        (cond
+         ((memq (char-after opener) '(?{ ?<))
+          (setq text opener))
+         ((and text (satysfi--command-argument-p opener text))
+          (setq text nil))))
+      (not text))))
 
 (defun satysfi--syntax-propertize (start end)
   "Mark SATySFi literal and block delimiters between START and END."
@@ -296,16 +322,21 @@
   (concat "^[ \t]*" (regexp-opt (mapcar #'car satysfi--declaration-kinds) 'symbols))
   "Regexp matching a declaration keyword at the start of a line.")
 
-(defun satysfi--map-declarations (function &optional kinds)
+(defconst satysfi--inline-declaration-regexp
+  (concat "^[ \t]*" (regexp-opt '("let-inline" "let-math") 'symbols))
+  "Regexp matching an inline or math command declaration keyword.")
+
+(defun satysfi--map-declarations (function &optional kinds regexp)
   "Call FUNCTION with the kind, name, and position of each declaration.
 Scan the entire buffer in source order.  If KINDS is non-nil, scan only
-declarations whose keyword is in KINDS."
+declarations whose keyword is in KINDS.  REGEXP replaces the default
+declaration regexp and must match every keyword in KINDS."
   (save-excursion
     (save-restriction
       (widen)
       (goto-char (point-min))
       (let ((case-fold-search nil))
-        (while (re-search-forward satysfi--declaration-regexp nil t)
+        (while (re-search-forward (or regexp satysfi--declaration-regexp) nil t)
           (let ((kind (match-string-no-properties 1))
                 (start (match-beginning 1)))
             (when (and (or (not kinds) (member kind kinds))
@@ -344,10 +375,12 @@ declarations whose keyword is in KINDS."
     (when (and start (save-restriction
                        (widen)
                        (satysfi--unescaped-p start)))
-      (let (candidates)
+      (let ((block (eq (char-after start) ?+))
+            candidates)
         (satysfi--map-declarations
          (lambda (_kind name _position) (push name candidates))
-         (if (eq (char-after start) ?+) '("let-block") '("let-inline" "let-math")))
+         (if block '("let-block") '("let-inline" "let-math"))
+         (unless block satysfi--inline-declaration-regexp))
         (when candidates
           (list start end (delete-dups (nreverse candidates)) :exclusive 'no))))))
 

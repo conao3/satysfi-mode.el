@@ -210,6 +210,60 @@
         (imenu (assoc "+note" commands))
         (should (looking-at-p (regexp-quote "+note")))))))
 
+;; Return the names of the bindings indexed by Imenu in TEXT.
+(defun satysfi-mode-tests--bindings (text)
+  (with-temp-buffer
+    (insert text)
+    (satysfi-mode)
+    (mapcar #'car (cdr (assoc "Bindings" (funcall imenu-create-index-function))))))
+
+(ert-deftest satysfi-mode-imenu-skips-punctuated-text ()
+  (dolist (prose '("{Example (%s)}"
+                   "{See [%s]}"
+                   "{Outer ((%s))}"
+                   "{\\emph{word} (%s)}"
+                   "{\\break; (%s)}"
+                   "{\\\\break (%s)}"
+                   "{a +b (%s)}"
+                   "{\\cmd(f {text (%s)})}"
+                   "'<+p{Example (%s)}>"))
+    (should (equal (satysfi-mode-tests--bindings
+                    (concat "let doc = "
+                            (format prose "\nlet hidden = text\n")
+                            "\nlet visible = 1\n"))
+                   '("doc" "visible")))))
+
+(ert-deftest satysfi-mode-imenu-keeps-command-arguments ()
+  (dolist (code '("(%s)"
+                  "[%s]"
+                  "{\\cmd(%s);}"
+                  "{\\Mod.cmd [%s];}"
+                  "{(see \\cmd(%s);)}"
+                  "{\\cmd % note (\n (%s);}"
+                  "{\\cmd?:(1)(f [2])(%s){text}}"
+                  "{\\cmd?*(%s);}"
+                  "{\\cmd((%s));}"
+                  "${\\cmd!(%s)}"
+                  "'<+cmd(%s);>"
+                  "'<+cmd(|x = 1|)(%s)<+p{text}>>"))
+    (should (equal (satysfi-mode-tests--bindings
+                    (concat "let doc = "
+                            (format (replace-regexp-in-string "% note" "%% note" code t t)
+                                    "\nlet local = 1 in local\n")
+                            "\nlet visible = 1\n"))
+                   '("doc" "local" "visible")))))
+
+(ert-deftest satysfi-mode-keywords-in-punctuated-text ()
+  (with-temp-buffer
+    (insert "let doc = {prose (if [then] end) \\cmd(fun x -> x);}\n")
+    (satysfi-mode)
+    (font-lock-ensure)
+    (goto-char (point-min))
+    (dolist (example '(("if" . nil) ("then" . nil) ("end" . nil)
+                       ("fun" . font-lock-keyword-face)))
+      (search-forward (car example))
+      (should (eq (get-text-property (match-beginning 0) 'face) (cdr example))))))
+
 (ert-deftest satysfi-mode-file-association-and-reentry ()
   (let ((satysfi-program "/opt/SATySFi Tools/satysfi"))
     (dolist (extension '("saty" "satyh" "satyg"))
