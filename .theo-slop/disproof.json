@@ -1,0 +1,49 @@
+{
+  "stage": 2,
+  "auditor_commit": "9fcc0b89d95e7169053979a5d5fabc51e5ddf43d",
+  "counts": {"survived": 2, "disproved": 2, "vetoed": 1},
+  "findings": [
+    {
+      "id": "S1",
+      "verdict": "survived",
+      "location": "satysfi-mode.el:165-168,299-335",
+      "reason": "Imenu includes hidden at position 26 in parenthesized prose. Removing the prose parentheses removes the entry. README.org:37 excludes document text. Preserve embedded program arguments."
+    },
+    {
+      "id": "S2",
+      "verdict": "disproved",
+      "location": "satysfi-mode-tests.el:65-69,86-90",
+      "reason": "The two short loops check distinct fixtures including unstyled spans. Extraction saves no demonstrated work and adds indirection."
+    },
+    {
+      "id": "S3",
+      "verdict": "vetoed",
+      "location": "satysfi-mode.el:57-100,107-110",
+      "reason": "All ten faces are public Custom and theme interfaces. No internal references establish downstream safety."
+    },
+    {
+      "id": "10WH",
+      "source": "10wh.md",
+      "verdict": "survived",
+      "location": "satysfi-mode.el:295-323,337-352",
+      "reason": "Inline and math keyword prefilter preserved full completion results on the sparse fixture. Keep block completion and unrestricted Imenu unchanged.",
+      "benchmark": {
+        "queries_per_batch": 5,
+        "pairs_after_warmup": 10,
+        "median_paired_speedup": 5.70,
+        "minimum_paired_speedup": 3.97
+      }
+    },
+    {
+      "id": "CI",
+      "source": "ci-wins.md",
+      "verdict": "disproved",
+      "location": ".github/workflows/test.yml",
+      "reason": "Superseded PR cancellation can save zero time. It leaves push runs independent. No measured hosted benefit or deterministic speedup."
+    }
+  ],
+  "ert": {"passed": 13, "unexpected": 0},
+  "victim_sleeps_found": 0,
+  "public_api_changes": [],
+  "WORKFLOW_ACTIONS_LOCK_NEEDED": "no"
+}
