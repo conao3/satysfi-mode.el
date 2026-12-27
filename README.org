@@ -1,70 +1,56 @@
-#+author: Naoya Yamashita
+#+author: conao3
 
 #+html: <p align="center"><img src="docs/assets/banner.png" alt="satysfi-mode.el: Edit SATySFi documents in Emacs with syntax highlighting and indentation" width="880"></p>
+
 #+html: <p align="center"><strong>Edit SATySFi documents in Emacs with syntax highlighting and indentation</strong></p>
+
 #+html: <p align="center"><a href="https://github.com/conao3/satysfi-mode.el/actions/workflows/test.yml"><img src="https://github.com/conao3/satysfi-mode.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/satysfi-mode.el"><img src="https://img.shields.io/static/v1?label=elispore&message=satysfi-mode.el&color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/satysfi-mode.el" alt="License"></a> <a href="satysfi-mode.el"><img src="https://img.shields.io/badge/Emacs-26.1%2B-7F5AB6" alt="Emacs 26.1+"></a> <a href="https://github.com/conao3/satysfi-mode.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/satysfi-mode.el?style=flat" alt="GitHub stars"></a></p>
-#+html: <p align="center"><a href="#features">Features</a> | <a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
+
+#+html: <p align="center"><a href="#quick-start">Quick Start</a> | <a href="#example">Example</a> | <a href="#features">Features</a> | <a href="#license">License</a></p>
+
 #+html: <h1>satysfi-mode.el</h1>
 
-An Emacs major mode for editing [[https://github.com/gfngfn/SATySFi][SATySFi]] documents.
+SATySFi source files mix ML-style module definitions with TeX-like inline and block markup, which generic text modes leave unhighlighted and misaligned. =satysfi-mode.el= derives from =prog-mode= on Emacs 26.1+ to provide syntax highlighting, indentation, Imenu navigation, and completion at point for =.saty=, =.satyh=, and =.satyg= files.
 
-SATySFi is a new typesetting system with a static type system. This package provides syntax highlighting, indentation support, and editing features for =.saty=, =.satyh=, and =.satyg= files.
+* Quick Start
 
-* Features
+On Emacs 29+:
 
-- Syntax highlighting for SATySFi keywords, commands, and expressions
-- Automatic file association for =.saty=, =.satyh=, and =.satyg= extensions
-- Comment handling (=%=)
-- Imenu navigation for named declarations
-- Indentation for nested SATySFi groups
-- Support for row commands (=\command=), block commands (=+command=), and preprocessor directives
+#+begin_src emacs-lisp
+(package-vc-install "https://github.com/conao3/satysfi-mode.el")
+#+end_src
 
-* Installation
-
-** Manual Installation
-
-Clone this repository and add it to your load path:
+Or add a local checkout to =load-path=:
 
 #+begin_src emacs-lisp
 (add-to-list 'load-path "/path/to/satysfi-mode.el")
 (require 'satysfi-mode)
 #+end_src
 
-* Usage
+Loading the package registers =\\.saty[hg]?\\'= in =auto-mode-alist= and =saty=, =satyh=, and =satysfi= in =interpreter-mode-alist=.
 
-The mode activates automatically for =.saty=, =.satyh=, and =.satyg= files.
-Use =M-x completion-at-point= to complete inline, math, and block commands declared in the current buffer.
-Use =M-x imenu= to jump to named modules, types, bindings, and commands declared at the start of a line. Comments, raw literals, and document text are skipped.
-In a =.saty= buffer, =M-x compile= runs the executable set in =satysfi-program= (normally =satysfi=).
-The input filename follows the visited file and is resolved from the current compilation directory.
-Edit the minibuffer command to pass options such as =--text-mode= or =-o=.
+* Example
 
-[[file:images/satysfi-mode.png]]
+Customize the indentation width (default =2= spaces) in your init file:
 
-A =.saty= file with made-up sample data in =satysfi-mode=, using the =modus-operandi= theme.
-
-* Requirements
-
-- Emacs 26.1 or later
-
-* Contributing
-
-Contributions are welcome. Please feel free to submit issues and pull requests.
-
-** Running Checks
-
-#+begin_src shell
-make build
-make test
-make lint
+#+begin_src emacs-lisp
+(setq satysfi-indent-offset 2)
 #+end_src
 
-The build and tests use only Emacs. Install =package-lint= before running the lint target.
+Run the test and lint suite from a local checkout:
+
+#+begin_src sh
+make build
+make lint
+make test
+#+end_src
+
+* Features
+
+- *Font-lock*: Highlights language keywords (=let=, =let-rec=, =match=, =module=, =struct=, =sig=, =end=), inline/row commands (=\command=), block/column commands (=+command=), text variables (=#name;=), preprocessor headers (=@require=, =@import=, =@stage=), escaped characters, =%= comments, raw literal strings, and ='<...>= text arguments.
+- *Indentation*: Uses =syntax-propertize-function= and =satysfi-indent-line= with =satysfi-indent-offset= and =electric-indent-chars= for newlines and closing delimiters.
+- *Navigation and completion*: Imenu groups definitions into Modules, Types, Bindings, and Commands while skipping comments, literals, and text blocks. Completion at point is enabled in SATySFi buffers.
 
 * License
 
-GPLv3. See [[https://github.com/conao3/satysfi-mode.el/blob/master/LICENSE][LICENSE]] for details.
-
-* Author
-
-Naoya Yamashita ([[https://github.com/conao3][conao3]])
+Licensed under the GNU General Public License v3.0. See [[file:LICENSE][LICENSE]].
